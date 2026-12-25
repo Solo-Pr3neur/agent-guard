@@ -12,7 +12,7 @@ It catches mistakes. It is not a sandbox: an agent that wants to get around it c
 |---|---|
 | Pushing to `main`, `master` or `production`; force and mirror pushes; `--no-verify`; changing `core.hooksPath` | Calls that mention a live server you listed |
 | Pushing to a branch whose PR is already merged | `sudo`, system packages, services, global installs |
-| Merging a PR (`gh pr merge` or a merge tool) unless it goes into `staging` with green checks; `--auto`, `--admin` | Writing outside the current project |
+| Merging a PR (`gh pr merge` or a merge tool) unless it goes into a shared branch (`staging` by default) with green checks; `--auto`, `--admin` | Writing outside the current project |
 | Reading, printing or copying secret files (`.env`, keys, tokens) | Adding packages when the package manager has no 14-day waiting period set |
 | Writing the agent's own settings, the guard, or your credentials | Changing, deleting or skipping a test that already existed |
 | Printing credentials (`gh auth token`, `git credential`) | `git reset --hard`, `git clean -f` |
@@ -57,7 +57,7 @@ Needs Python 3.11 or newer and git. The PR checks also need `gh`, logged in.
 Put the guard somewhere agents don't work, so it can protect its own files:
 
 ```sh
-git clone <this repository's URL> ~/.local/share/agent-guard
+git clone https://github.com/Solo-Pr3neur/agent-guard.git ~/.local/share/agent-guard
 mkdir -p ~/.config/agent-guard
 cp ~/.local/share/agent-guard/config.example.toml ~/.config/agent-guard/config.toml
 ```
@@ -135,8 +135,9 @@ agent-qa-window close
 
 ## Status
 
-Early. The checks come from a guard used day to day with Claude Code. This packaged version has had **one live session,
-in Claude Code on Linux** ([how to repeat it](docs/runbooks/try-in-claude-code.md)); the other agents have not run it.
+Early. It grew out of the author's own setup, where these checks run day to day with Claude Code. The code as published
+here has had **one live session, in Claude Code on Linux**
+([how to repeat it](docs/runbooks/try-in-claude-code.md)); the other agents have not run it.
 
 | Agent | Tested here |
 |---|---|
