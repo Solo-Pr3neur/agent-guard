@@ -1,0 +1,29 @@
+# CI starter: Python: ruff check + pytest.
+# Copy to .github/workflows/ci.yml. Adjust `branches` to the repo's default branch.
+# The `uses:` ref is pinned to a commit SHA; see README "Bumping the pinned SHA".
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: Solo-Pr3neur/ci-templates/.github/workflows/python.yml@7fce04bff5ab5058e749b6fb33c3486880fd65ef # v1
+    # with:
+    #   python-version: "3.12"
+    #   working-directory: "."

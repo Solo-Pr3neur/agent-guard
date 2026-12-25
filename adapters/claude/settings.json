@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$HOME/.local/share/agent-guard/agent_guard/agent_guard.py\" --format claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

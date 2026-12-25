@@ -1,0 +1,22 @@
+[project]
+name = "agent-guard"
+version = "0.1.0"
+description = "One pre-tool-call check for coding agents: it stops or asks about risky calls."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+
+[tool.setuptools]
+packages = []
+
+[tool.ruff.lint]
+# Errors only, the set ci-templates uses for a repo without ruff config.
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# The test helpers, carried over unchanged, use one-line lambdas.
+"tests/*" = ["E731", "F541"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

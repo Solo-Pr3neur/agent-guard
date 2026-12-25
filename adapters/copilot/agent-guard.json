@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "python3 -I \"$HOME/.local/share/agent-guard/agent_guard/agent_guard.py\" --format copilot",
+        "matcher": ".*",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

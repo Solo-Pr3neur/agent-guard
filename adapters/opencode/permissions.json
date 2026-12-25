@@ -1,0 +1,29 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "read": {
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow",
+      "*.pem": "deny",
+      "*.key": "deny"
+    },
+    "bash": {
+      "git push*--force*": "deny",
+      "git push*-f *": "deny",
+      "git push*--no-verify*": "deny",
+      "git push*main*": "deny",
+      "git push*master*": "deny",
+      "git push*production*": "deny",
+      "git push*--delete*staging*": "deny",
+      "git config*hooksPath*": "deny",
+      "gh pr merge*": "ask",
+      "gh auth token*": "deny",
+      "cat *.env*": "deny",
+      "source *.env*": "deny",
+      "sudo *": "ask",
+      "ssh *": "ask",
+      "scp *": "ask"
+    }
+  }
+}

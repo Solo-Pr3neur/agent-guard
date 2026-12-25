@@ -1,0 +1,81 @@
+# Copy to ~/.config/agent-guard/config.toml and edit. Without that file the built-in defaults apply; they are the
+# values below, except [live], which is empty. A key you set replaces the default: lists are not merged.
+
+[git]
+# Nobody pushes to or deletes these, on any remote. Changes arrive through a PR a person merges.
+protected_branches = ["main", "master", "production"]
+# Agents may push here and merge a PR into these once its checks are green, but never delete them.
+shared_branches = ["staging"]
+# Deny pushes to a branch whose PR is already merged (asks GitHub through gh; passes when gh can't tell).
+block_push_after_merge = true
+
+[packages]
+# New package versions wait this many days. The package manager enforces it; the guard asks when that setting is
+# missing, shorter or overridden while an agent adds or updates packages. 0 turns the check off.
+min_age_days = 14
+
+[tests]
+# Asks when an agent changes, removes or switches off a test that existed before its branch started.
+# Empty lists turn the check off.
+globs = ["*.test.*", "*.spec.*", "test_*.py", "*_test.py", "*_test.go", "*.snap"]
+dirs = ["tests", "test", "__tests__", "__snapshots__", "e2e"]
+
+[live]
+# Live servers: any call that mentions one asks first. Empty by default. The values here are made up.
+# SSH aliases whose HostName is one of these are found in ~/.ssh/config.
+hosts = ["203.0.113.10", "api.example.com", "api-staging.example.com", "staging.example.com"]
+# Plain GET requests to these exact URLs pass.
+allow_urls = ["https://api-staging.example.com/health"]
+# While you have a QA window open (`agent-qa-window 60`), HTTP calls to these hosts pass and are logged.
+qa_window_hosts = ["api-staging.example.com", "staging.example.com"]
+# Public static sites: plain GET/HEAD without body or credentials passes and is logged.
+public_read_hosts = ["staging.example.com"]
+
+[paths]
+# All relative to your home folder.
+# Never writable by an agent. The guard's own code, config and state are protected even if you remove them here.
+protected = [
+  ".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/skills",
+  ".copilot/hooks", ".copilot/settings.json", ".copilot/config.json", ".copilot/copilot-instructions.md",
+  ".config/opencode", ".codex/config.toml", ".codex/AGENTS.md", ".codex/hooks.json",
+  ".config/agent-guard", ".local/share/agent-guard", ".local/state/agent-guard",
+  ".config/git-guardrails", ".local/state/git-guardrails", ".gitconfig", ".config/git",
+  ".ssh", ".config/gh", ".git-credentials", ".netrc",
+]
+# Writable from any project.
+always_writable = [".claude/projects/*/memory", ".claude/plans"]
+# Writes here ask first.
+ask_before_write = []
+# Folders an agent may write to from any project, for example ["code"]. Otherwise: the current project and /tmp.
+workspace = []
+
+[secrets]
+# Files an agent may not read, print, copy or source. Scripts that use them are fine.
+name_globs = [
+  ".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.kdbx",
+  "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+  "credentials.json", "service-account*.json", "rclone.conf", ".git-credentials", ".netrc",
+]
+not_secret_globs = [".env.schema", ".env.example", ".env.sample", ".env.template", "*.pub", "*.env.example"]
+home_paths = [".config/gh/hosts.yml", ".ssh/id_*", ".config/rclone/rclone.conf", ".copilot/config.json"]
+
+[optional]
+# Off unless named here: "delegation", "pr_batch", "attribution".
+enable = []
+# "merge_tools" is on: it applies the merge rule to MCP merge tools. Name it here to switch it off.
+disable = []
+
+[delegation]
+# Child agents (Claude Agent/Task calls and T3 delegate_task): asks about pile-ups and high reasoning effort.
+top_tier_pattern = "opus|fable|mythos|astra|neon|carbon|kimi"
+effort_ask_pattern = "opus|fable|mythos|astra|neon|carbon|kimi"
+# Models that run at high when no effort is set.
+effort_high_default_pattern = "kimi-k3"
+effort_deny = ["xhigh", "max"]
+max_spawns = 4
+max_top_tier = 1
+window_minutes = 30
+
+[pr_batch]
+# Asks when a repo gets a second PR into the same base from another branch within this time.
+window_minutes = 120

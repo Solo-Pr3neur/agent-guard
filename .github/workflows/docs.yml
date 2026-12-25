@@ -1,0 +1,23 @@
+# Docs check for any repo: copy to .github/workflows/docs.yml next to your type's ci.yml.
+# It runs on every PR and push, docs-only ones included (the type starters skip docs-only changes).
+# Pinned to ci-templates v1.2.1. When you bump it, change both SHAs and keep them equal.
+name: Docs
+
+on:
+  pull_request:
+  push:
+    branches: [staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    uses: Solo-Pr3neur/ci-templates/.github/workflows/docs.yml@6cd1899bdc2cad2375a6cbd42508a91f0c1379b5 # v1.2.1
+    with:
+      templates-repo: Solo-Pr3neur/ci-templates
+      templates-ref: 6cd1899bdc2cad2375a6cbd42508a91f0c1379b5 # same SHA as the line above

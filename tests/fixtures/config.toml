@@ -1,0 +1,10 @@
+# Test settings. Every host and address here is made up (RFC 2606 names, RFC 5737 address).
+[live]
+hosts = ["203.0.113.10", "api.example.com", "api-staging.example.com", "staging.example.com", "app.example.com"]
+allow_urls = ["https://api-staging.example.com/health"]
+qa_window_hosts = ["api-staging.example.com", "staging.example.com"]
+public_read_hosts = ["staging.example.com", "app.example.com"]
+
+[paths]
+workspace = ["Dev"]
+always_writable = [".claude/projects/*/memory", ".claude/plans", "notes"]

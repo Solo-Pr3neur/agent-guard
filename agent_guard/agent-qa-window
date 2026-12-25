@@ -1,0 +1,85 @@
+#!/usr/bin/env -S python3 -I
+"""agent-qa-window: let agents call your staging hosts for a limited time, without one approval per call.
+
+    agent-qa-window            show whether a window is open
+    agent-qa-window 60         open a window for 60 minutes (max 240); asks you to type "open"
+    agent-qa-window close      close it now
+
+Only HTTP(S) calls to the hosts in [live] qa_window_hosts of the agent-guard config are covered.
+SSH and every other live host still ask every time. Opening needs a terminal, so an agent can't open one.
+The guard logs every call it lets through because of the window.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+MAX_MINUTES = 240
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "agent-guard"
+WINDOW = STATE / "qa-window.json"
+
+
+def status() -> int:
+    try:
+        until = float(json.loads(WINDOW.read_text())["until"])
+    except (OSError, ValueError, KeyError, TypeError):
+        print("QA window: closed")
+        return 0
+    left = until - time.time()
+    if left <= 0:
+        print("QA window: closed (expired)")
+    else:
+        print(f"QA window: open until {time.strftime('%H:%M', time.localtime(until))} ({int(left // 60)} min left)")
+    return 0
+
+
+def close() -> int:
+    try:
+        WINDOW.unlink()
+    except FileNotFoundError:
+        pass
+    print("QA window: closed")
+    return 0
+
+
+def open_window(minutes: int) -> int:
+    if not 1 <= minutes <= MAX_MINUTES:
+        print(f"minutes must be 1-{MAX_MINUTES}", file=sys.stderr)
+        return 2
+    try:
+        tty = open("/dev/tty", "r+")
+    except OSError:
+        print("agent-qa-window needs your terminal: only a human opens a QA window", file=sys.stderr)
+        return 1
+    with tty:
+        tty.write(f"Let agents call the staging hosts for {minutes} min without asking. Type 'open' to confirm: ")
+        tty.flush()
+        if tty.readline().strip() != "open":
+            print("not opened", file=sys.stderr)
+            return 1
+    STATE.mkdir(parents=True, exist_ok=True)
+    until = time.time() + minutes * 60
+    tmp = WINDOW.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"until": until, "opened": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                               "minutes": minutes}))
+    os.chmod(tmp, 0o600)
+    tmp.replace(WINDOW)
+    return status()
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] == "status":
+        return status()
+    if argv[0] == "close":
+        return close()
+    if argv[0].isdigit():
+        return open_window(int(argv[0]))
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# git-guardrails dispatcher. Installed as every hook name in ~/.config/git-guardrails/hooks,
+# which is the global core.hooksPath. It:
+#   1. for pre-push: blocks pushes that create, update or delete a protected branch
+#      (git config guardrails.protected, default "main master production"), and deleting or
+#      rewriting (non-fast-forward) a shared branch (git config guardrails.shared, default "staging");
+#   2. then runs the repo's own hook ($GIT_DIR/hooks/<name>) if there is one, with the same
+#      arguments and the same stdin, so existing hooks (LFS, linters) keep working.
+# A repo with its own local core.hooksPath skips this file entirely.
+#
+# Human escape hatch (never for agents):
+#   GUARDRAILS_OVERRIDE="why" git push ...   then type the branch name at the prompt on /dev/tty.
+#   Every override is logged to ${XDG_STATE_HOME:-~/.local/state}/git-guardrails/overrides.log
+set -u
+name="$(basename "$0")"
+git_dir="$(git rev-parse --git-dir 2>/dev/null)" || git_dir=""
+stdin_file=""
+if [[ "$name" == "pre-push" || "$name" == "pre-receive" || "$name" == "post-receive" || "$name" == "post-rewrite" ]]; then
+  stdin_file="$(mktemp "${TMPDIR:-/tmp}/git-guardrails.XXXXXX")"
+  trap 'rm -f "$stdin_file"' EXIT
+  cat >"$stdin_file"
+fi
+
+if [[ "$name" == "pre-push" ]]; then
+  read -r -a protected <<<"$(git config --get guardrails.protected || echo "main master production")"
+  read -r -a shared <<<"$(git config --get guardrails.shared || echo "staging")"
+  zero="0000000000000000000000000000000000000000"
+  blocked=()
+  while read -r local_ref local_sha remote_ref remote_sha; do
+    [[ -z "${remote_ref:-}" ]] && continue
+    branch="${remote_ref#refs/heads/}"
+    for p in "${protected[@]}"; do
+      if [[ "$branch" == "$p" ]]; then
+        if [[ "$local_sha" =~ ^0+$ ]]; then blocked+=("delete $p"); else blocked+=("push to $p"); fi
+      fi
+    done
+    for s in "${shared[@]}"; do
+      [[ "$branch" == "$s" ]] || continue
+      if [[ "$local_sha" =~ ^0+$ ]]; then
+        blocked+=("delete $s")
+      elif [[ ! "$remote_sha" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+        # remote commit unknown locally or not an ancestor: the push would rewrite history
+        blocked+=("rewrite $s")
+      fi
+    done
+  done <"$stdin_file"
+  if ((${#blocked[@]})); then
+    remote="${1:-?}"
+    if [[ -n "${GUARDRAILS_OVERRIDE:-}" ]] && { exec 3<>/dev/tty; } 2>/dev/null; then
+      printf 'git-guardrails: %s on remote %s.\nReason given: %s\nType the branch name to confirm: ' \
+        "${blocked[*]}" "$remote" "$GUARDRAILS_OVERRIDE" >&3
+      read -r answer <&3
+      first="${blocked[0]##* }"
+      if [[ "$answer" == "$first" ]]; then
+        state="${XDG_STATE_HOME:-$HOME/.local/state}/git-guardrails"
+        mkdir -p "$state"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$(git rev-parse --show-toplevel 2>/dev/null)" \
+          "$remote" "${blocked[*]}" "$GUARDRAILS_OVERRIDE" >>"$state/overrides.log"
+        echo "git-guardrails: override logged." >&3
+      else
+        echo "git-guardrails: not confirmed; push stopped." >&2
+        exit 1
+      fi
+    else
+      echo "git-guardrails: blocked (${blocked[*]}) on remote ${remote}." >&2
+      echo "  Production branches change only through a merged PR; shared branches are never deleted or rewritten" >&2
+      echo "  (git pull --rebase, then push again). A human who really means it can run:" >&2
+      echo "  GUARDRAILS_OVERRIDE=\"<reason>\" git push ...   (asks for confirmation in the terminal, logged)" >&2
+      exit 1
+    fi
+  fi
+fi
+
+# Chain to the repo's own hook.
+if [[ -n "$git_dir" ]]; then
+  common="$(git rev-parse --git-common-dir 2>/dev/null || echo "$git_dir")"
+  own="$common/hooks/$name"
+  if [[ -x "$own" && "$(readlink -f "$own")" != "$(readlink -f "$0")" ]]; then
+    if [[ -n "$stdin_file" ]]; then
+      "$own" "$@" <"$stdin_file"
+    else
+      "$own" "$@"
+    fi
+    exit $?
+  fi
+fi
+exit 0
